@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zama Quiz Pro 2.0 | Confidential AI Challenge</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, #141E30, #243B55);
+      color: white;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      transition: background 0.5s;
+    }
+
+    .container {
+      width: 90%;
+      max-width: 600px;
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(14px);
+      padding: 35px;
+      border-radius: 20px;
+      box-shadow: 0 4px 25px rgba(0,0,0,0.3);
+      text-align: center;
+      animation: fadeIn 0.6s ease;
+    }
+
+    h1 {
+      font-size: 1.8em;
+      margin-bottom: 10px;
+      background: linear-gradient(to right, #4facfe, #00f2fe);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    h2 {
+      margin-bottom: 15px;
+      color: #ffce00;
+    }
+
+    p {
+      font-size: 1.1em;
+      margin-bottom: 20px;
+    }
+
+    button {
+      background: linear-gradient(90deg, #00f2fe, #4facfe);
+      border: none;
+      color: #fff;
+      padding: 12px 20px;
+      margin: 10px 0;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 1em;
+      transition: transform 0.2s, opacity 0.2s;
+      width: 100%;
+    }
+
+    button:hover {
+      transform: scale(1.05);
+      opacity: 0.9;
+    }
+
+    #start, #quiz, #result { display: none; }
+
+    #timer {
+      font-size: 1.2em;
+      margin-bottom: 15px;
+      color: #00f2fe;
+      font-weight: bold;
+    }
+
+    #progress-bar {
+      width: 100%;
+      height: 8px;
+      background: rgba(255,255,255,0.2);
+      border-radius: 4px;
+      margin-bottom: 15px;
+      overflow: hidden;
+    }
+
+    #progress {
+      height: 8px;
+      width: 0%;
+      background: linear-gradient(90deg, #4facfe, #00f2fe);
+      transition: width 0.3s;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .flash-red { background: linear-gradient(135deg, #ff4b2b, #ff416c) !important; }
+    .flash-green { background: linear-gradient(135deg, #11998e, #38ef7d) !important; }
+  </style>
+</head>
+<body>
+  <div class="container" id="start">
+    <h1>🚀 Welcome to the Zama Quiz Pro 2.0</h1>
+    <p>Test your knowledge of FHE, Confidential Blockchain, and Zama’s AI technology!</p>
+    <button onclick="startQuiz()">Start Quiz</button>
+  </div>
+
+  <div class="container" id="quiz">
+    <div id="progress-bar"><div id="progress"></div></div>
+    <h2 id="question-number"></h2>
+    <p id="question-text"></p>
+    <div id="timer">⏱️ Time left: <span id="time">10</span>s</div>
+    <div id="options"></div>
+  </div>
+
+  <div class="container" id="result">
+    <h1>🎯 Quiz Completed!</h1>
+    <p id="score-text"></p>
+    <button onclick="restartQuiz()">Try Again</button>
+    <a id="tweetLink" target="_blank">
+      <button>Share on Twitter 🐦</button>
+    </a>
+  </div>
+
+  <audio id="correctSound" src="https://cdn.pixabay.com/audio/2022/03/15/audio_03e0c4b4f3.mp3"></audio>
+  <audio id="wrongSound" src="https://cdn.pixabay.com/audio/2022/03/15/audio_f57b08f74a.mp3"></audio>
+  <audio id="timeSound" src="https://cdn.pixabay.com/audio/2022/03/15/audio_8a4b3d14cd.mp3"></audio>
+
+  <script>
+    const quizData = [
+      { q: "What is Zama’s mission?", options: ["To build private messengers", "To create NFTs", "To make encryption default for all computation", "To sell AI licenses"], correct: 2 },
+      { q: "Which language is used in Zama’s TFHE-rs library?", options: ["Python", "Rust", "C++", "Go"], correct: 1 },
+      { q: "What does FHE stand for?", options: ["Full Homomorphic Encryption", "Fast Hybrid Encoding", "Functional Hash Encryption", "File Hidden Exchange"], correct: 0 },
+      { q: "Which Zama product helps with ML on encrypted data?", options: ["Concrete ML", "PrivateGPT", "TensorZama", "CryptoML"], correct: 0 },
+      { q: "What kind of blockchain does FHEVM enable?", options: ["Transparent blockchain", "Confidential blockchain", "Public-only blockchain", "Testnet blockchain"], correct: 1 },
+      { q: "Zama encourages which kind of developers?", options: ["Closed-source only", "Open-source builders", "Private miners", "Corporate engineers"], correct: 1 },
+      { q: "FHE allows data to remain encrypted during?", options: ["Storage", "Transfer", "Computation", "All of the above"], correct: 3 },
+      { q: "Which tool helps developers use FHE easily?", options: ["Concrete", "FHEKey", "CryptoChain", "RustyAI"], correct: 0 },
+      { q: "Who can join the Zama Creator Program?", options: ["Anyone creating Zama content", "Only investors", "Zama team only", "No one"], correct: 0 },
+      { q: "What makes Zama’s approach unique?", options: ["GPU mining", "Confidential smart contracts", "Token staking", "Data sharing"], correct: 1 }
+    ];
+
+    let currentQuiz = 0, score = 0, timerInterval, timeLeft = 10;
+    const startDiv = document.getElementById("start");
+    const quizDiv = document.getElementById("quiz");
+    const resultDiv = document.getElementById("result");
+    const qNum = document.getElementById("question-number");
+    const qText = document.getElementById("question-text");
+    const optionsDiv = document.getElementById("options");
+    const scoreText = document.getElementById("score-text");
+    const tweetLink = document.getElementById("tweetLink");
+    const timeSpan = document.getElementById("time");
+    const progress = document.getElementById("progress");
+    const correctSound = document.getElementById("correctSound");
+    const wrongSound = document.getElementById("wrongSound");
+    const timeSound = document.getElementById("timeSound");
+
+    function startQuiz() {
+      startDiv.style.display = "none";
+      quizDiv.style.display = "block";
+      loadQuiz();
+    }
+
+    function loadQuiz() {
+      clearInterval(timerInterval);
+      timeLeft = 10;
+      timeSpan.textContent = timeLeft;
+      startTimer();
+      const data = quizData[currentQuiz];
+      qNum.innerText = `Question ${currentQuiz + 1} of ${quizData.length}`;
+      qText.innerText = data.q;
+      optionsDiv.innerHTML = "";
+      data.options.forEach((opt, index) => {
+        const btn = document.createElement("button");
+        btn.innerText = opt;
+        btn.onclick = () => checkAnswer(index);
+        optionsDiv.appendChild(btn);
+      });
+      progress.style.width = `${(currentQuiz / quizData.length) * 100}%`;
+    }
+
+    function startTimer() {
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        timeSpan.textContent = timeLeft;
+        if (timeLeft === 3) timeSound.play();
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          document.body.classList.add("flash-red");
+          setTimeout(() => document.body.classList.remove("flash-red"), 400);
+          nextQuestion();
+        }
+      }, 1000);
+    }
+
+    function checkAnswer(selected) {
+      clearInterval(timerInterval);
+      const correct = quizData[currentQuiz].correct;
+      if (selected === correct) {
+        score++;
+        correctSound.play();
+        document.body.classList.add("flash-green");
+        setTimeout(() => document.body.classList.remove("flash-green"), 400);
+      } else {
+        wrongSound.play();
+        document.body.classList.add("flash-red");
+        setTimeout(() => document.body.classList.remove("flash-red"), 400);
+      }
+      nextQuestion();
+    }
+
+    function nextQuestion() {
+      currentQuiz++;
+      progress.style.width = `${(currentQuiz / quizData.length) * 100}%`;
+      if (currentQuiz < quizData.length) loadQuiz();
+      else showResult();
+    }
+
+    function showResult() {
+      quizDiv.style.display = "none";
+      resultDiv.style.display = "block";
+      scoreText.innerText = `You scored ${score} out of ${quizData.length} 🧠`;
+      const url = window.location.href;
+      const tweet = `I scored ${score}/${quizData.length} on the Zama FHE Quiz Pro! 🚀 Try it yourself: ${url} #ZamaFHE #ConfidentialAI`;
+      tweetLink.href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweet)}`;
+    }
+
+    function restartQuiz() {
+      score = 0;
+      currentQuiz = 0;
+      resultDiv.style.display = "none";
+      startDiv.style.display = "block";
+      progress.style.width = "0%";
+    }
+
+    startDiv.style.display = "block";
+  </script>
+</body>
+</html>
